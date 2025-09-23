@@ -11,13 +11,12 @@ end
 local M = {
     env = {
         root_ignore_files = {},
-        root_files = { "tests/Pest.php" },
+        root_files = { "tests/" },
         ignore_dirs = { "vendor", "node_modules" },
         test_file_suffixes = { "Test.php" },
         sail_executable = "vendor/bin/sail",
         sail_project_path = "/var/www/html",
         parallel = 0,
-        compact = false,
     },
 
     _sail_error = false,
@@ -39,17 +38,17 @@ function M.env.is_parallel()
     return M('parallel') > 0
 end
 
-function M.env.pest_cmd()
+function M.env.phpunit_cmd()
     if M('sail_enabled') then
-        return { "vendor/bin/sail", "bin", "pest" }
+        return { M('sail_executable'), "phpunit" }
     end
 
-    return { "vendor/bin/pest" }
+    return { "vendor/bin/phpunit" }
 end
 
 function M.env.results_path()
     if M('sail_enabled') then
-        return "storage/app/" .. os.date("pest-%Y%m%d-%H%M%S")
+        return "storage/app/" .. os.date("phpunit-%Y%m%d-%H%M%S")
     end
 
     return async.fn.tempname()

@@ -1,12 +1,12 @@
 local lib = require('neotest.lib')
 local logger = require('neotest.logging')
-local utils = require('neotest-pest.utils')
-local config = require('neotest-pest.config')
+local utils = require('neotest-phpunit.utils')
+local config = require('neotest-phpunit.config')
 local debug = logger.debug
 
 ---@class neotest.Adapter
 ---@field name string
-local NeotestAdapter = { name = "neotest-pest" }
+local NeotestAdapter = { name = "neotest-phpunit" }
 
 ---Find the project root directory given a current directory to work from.
 ---Should no root be found, the adapter can still be use dina non-project context
@@ -73,29 +73,35 @@ end
 
 function NeotestAdapter.discover_positions(path)
     local query = [[
-        ((expression_statement
-            (member_call_expression
-                name: (name) @member_name (#eq? @member_name "group")
-                arguments: (arguments . (argument (string (string_content) @namespace.name)))
-            ) @member
-        )) @namespace.definition
+    ((class_declaration
+      name: (name) @namespace.name (#match? @namespace.name "Test")
+    )) @namespace.definition
 
-        ((function_call_expression
-            function: (name) @func_name (#match? @func_name "^(test|it)$")
-            arguments: (arguments . (argument (_ (string_content) @test.name)))
-        )) @test.definition
+    ((method_declaration
+      (attribute_list
+        (attribute_group
+            (attribute) @test_attribute (#match? @test_attribute "Test")
+        )
+      )
+      (
+        (visibility_modifier)
+        (name) @test.name
+      ) @test.definition
+     ))
 
-        ((expression_statement
-            (member_call_expression
-                object: (#eq? @test.definition)
-                name: (name) @member_call_name (#match? @member_call_name "^(with)$")
-                arguments: (arguments . (argument (array_creation_expression (array_element_initializer (array_creation_expression (array_element_initializer (_) @test.parameter .) )))))
-            )
-        ))
-    ]]
+    ((method_declaration
+      (name) @test.name (#match? @test.name "test")
+    )) @test.definition
+
+    (((comment) @test_comment (#match? @test_comment "\\@test") .
+      (method_declaration
+        (name) @test.name
+      ) @test.definition
+    ))
+  ]]
 
     return lib.treesitter.parse_positions(path, query, {
-        position_id = "require('neotest-pest.utils').make_test_id",
+        position_id = "require('neotest-phpunit.utils').make_test_id",
     })
 end
 
@@ -108,7 +114,7 @@ function NeotestAdapter.build_spec(args)
     debug("Building spec for:", position)
     debug("Results path:", results_path)
 
-    local path = position.path;
+    local path = position.path
 
     if config('sail_enabled') then
         debug("Sail enabled, adjusting path")
@@ -120,7 +126,7 @@ function NeotestAdapter.build_spec(args)
     end
 
     local command = vim.tbl_flatten({
-        config('pest_cmd'),
+        config('phpunit_cmd'),
         path,
         "--log-junit=" .. results_path,
     })
@@ -129,24 +135,7 @@ function NeotestAdapter.build_spec(args)
         command = vim.tbl_flatten({
             command,
             "--filter",
-            position.name,
-        })
-    else
-        if config('is_parallel') then
-            command = vim.tbl_flatten({
-                command,
-                "--parallel",
-                "--processes=" .. config('parallel'),
-            })
-        end
-    end
-
-
-    if config('compact') == true then
-        info("Using compact output")
-        command = vim.tbl_flatten({
-            command,
-            "--compact",
+            "::" .. position.name .. "( with data set .*)?$",
         })
     end
 
