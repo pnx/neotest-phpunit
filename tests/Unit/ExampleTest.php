@@ -1,9 +1,16 @@
 <?php
 
-test('example', function () {
-    expect(true)->toBeTrue();
-});
+use PHPUnit\Framework\TestCase;
 
-test("double quote example", function() {
-    expect(true)->toBeTrue();
-});
+class ExampleTest extends TestCase
+{
+    public function testExample(): void
+    {
+        $this->assertTrue(true);
+    }
+
+    public function testDoubleQuoteExample(): void
+    {
+        $this->assertTrue(true);
+    }
+}
